@@ -43,7 +43,7 @@ protocol exposes whatever the token's service contains.
 
 ## Requirements
 
-- Moodle 4.5 or later (developed and tested on 5.3).
+- Moodle 5.0 or later (developed on 5.3; tested on 5.0, 5.3 and main).
 - HTTPS in production.
 - Activity completion enabled in a course, for the completion reports to have data.
 

@@ -83,13 +83,13 @@ class set_visibility extends external_api {
                 [$course, $context] = helper::course_context($courseid);
                 require_capability('moodle/course:sectionvisibility', $context);
                 $sectioninfo = get_fast_modinfo($course)->get_section_info_by_id($params['id'], MUST_EXIST);
-                formatactions::section($course)->set_visibility($sectioninfo, $visible);
+                self::set_section_visible($course, $sectioninfo, $visible);
                 $changed = 1;
                 if ($params['includecontents']) {
                     $modinfo = get_fast_modinfo($course->id);
                     foreach ($modinfo->sections[$sectioninfo->section] ?? [] as $cmid) {
                         require_capability('moodle/course:activityvisibility', \context_module::instance($cmid));
-                        if (formatactions::cm($course)->set_visibility($cmid, (int) $visible)) {
+                        if (self::set_cm_visible($course, $cmid, $visible)) {
                             $changed++;
                         }
                     }
@@ -100,7 +100,7 @@ class set_visibility extends external_api {
                 $cm = get_coursemodule_from_id('', $params['id'], 0, false, MUST_EXIST);
                 [$course] = helper::course_context($cm->course);
                 require_capability('moodle/course:activityvisibility', \context_module::instance($cm->id));
-                formatactions::cm($course)->set_visibility($cm->id, (int) $visible);
+                self::set_cm_visible($course, $cm->id, $visible);
                 $changed = 1;
                 break;
 
@@ -109,6 +109,38 @@ class set_visibility extends external_api {
         }
 
         return ['type' => $params['type'], 'id' => $params['id'], 'visible' => $visible, 'changed' => $changed];
+    }
+
+    /**
+     * Shows or hides a section, with the API of the running Moodle version.
+     *
+     * @param \stdClass $course
+     * @param \section_info $sectioninfo
+     * @param bool $visible
+     */
+    protected static function set_section_visible(\stdClass $course, \section_info $sectioninfo, bool $visible): void {
+        $actions = formatactions::section($course);
+        if (method_exists($actions, 'set_visibility')) {
+            $actions->set_visibility($sectioninfo, $visible); // Moodle 5.1 and later.
+        } else {
+            set_section_visible($course->id, $sectioninfo->section, (int) $visible);
+        }
+    }
+
+    /**
+     * Shows or hides a course module, with the API of the running Moodle version.
+     *
+     * @param \stdClass $course
+     * @param int $cmid
+     * @param bool $visible
+     * @return bool Whether it changed.
+     */
+    protected static function set_cm_visible(\stdClass $course, int $cmid, bool $visible): bool {
+        $actions = formatactions::cm($course);
+        if (method_exists($actions, 'set_visibility')) {
+            return $actions->set_visibility($cmid, (int) $visible);
+        }
+        return set_coursemodule_visible($cmid, (int) $visible);
     }
 
     /**
